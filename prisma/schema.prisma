@@ -1,0 +1,115 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// Master Data User - Aligned with Better Auth
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String
+  password      String?
+  emailVerified Boolean   @default(false)
+  image         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  isActive      Boolean   @default(true)
+  isSuperAdmin  Boolean   @default(false)
+  
+  // Relasi ke Jabatan di Berbagai Aplikasi
+  appRoles      UserAppRole[]
+  
+  // Better Auth Fields
+  sessions      Session[]
+  accounts      Account[]
+
+  @@map("user")
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime
+  updatedAt DateTime
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id @default(cuid())
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime
+  updatedAt             DateTime
+
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id @default(cuid())
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime?
+  updatedAt  DateTime?
+
+  @@map("verification")
+}
+
+// DAFTAR APLIKASI YANG TERHUBUNG KE SSO (Identity Provider Clients)
+model AppClient {
+  id           String   @id @default(cuid())
+  clientId     String   @unique // Contoh: "laci_digital_id"
+  clientSecret String
+  name         String   // Contoh: "Laci Digital Web"
+  baseUrl      String   // Contoh: "https://laci.ipnumagetan.id"
+  redirectUris String[] // Array of allowed redirect URIs
+  
+  // Role yang tersedia khusus untuk aplikasi ini
+  availableRoles AppRoleDefinition[]
+
+  @@map("app_client")
+}
+
+// DEFINISI ROLE SPESIFIK PER APLIKASI (Dibuat Super Admin)
+model AppRoleDefinition {
+  id           String    @id @default(cuid())
+  appClientId  String
+  roleName     String    // Contoh: "SEKRETARIS_CABANG", "SEKRETARIS_PAC"
+  description  String?
+  
+  appClient    AppClient @relation(fields: [appClientId], references: [id], onDelete: Cascade)
+  assignedUsers UserAppRole[]
+
+  @@unique([appClientId, roleName])
+  @@map("app_role_definition")
+}
+
+// MAPPING USER KE ROLE DI APLIKASI TERTENTU
+model UserAppRole {
+  id              String            @id @default(cuid())
+  userId          String
+  appRoleId       String
+  user            User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  appRole         AppRoleDefinition @relation(fields: [appRoleId], references: [id], onDelete: Cascade)
+
+  @@map("user_app_role")
+}
